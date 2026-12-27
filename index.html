@@ -1242,7 +1242,7 @@ async function resolveArea(signal){
   if(!place) throw new Error('city not found. Try adding the country name.');
   return place;
 }
-const buildOvertureCli=bbox=>`"%USERPROFILE%\\.local\\bin\\uvx.exe" --python 3.13 overturemaps download --bbox=${bbox} -f geojson --type=place -o "%USERPROFILE%\\Downloads\\places.geojson"`;
+const buildOvertureCli=bbox=>`uvx --python 3.13 overturemaps download "--bbox=${bbox}" -f geojson --type=place -o places.geojson`;
 
 async function queryOverpass(query,signal){
   const mode=$('mirror').value;
