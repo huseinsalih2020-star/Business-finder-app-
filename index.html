@@ -220,7 +220,7 @@ th{white-space:nowrap}
     </div>
 
     <div class="row" style="margin-bottom:8px;align-items:center">
-      <label>Add Overture GeoJSON: <input id="file" type="file" accept=".geojson,.json"></label>
+      <label>Add Overture GeoJSON: <input id="file" type="file"></label>
       <a href="https://explore.overturemaps.org" target="_blank" rel="noopener" style="color:var(--go)">Overture Explorer</a>
       <span class="mini" id="cmd-wrap">CLI: <code id="cmd" style="user-select:all">Search a city first.</code></span>
       <button id="copy-cmd" type="button" class="ghost">Copy CLI</button>
@@ -1161,8 +1161,10 @@ $('file').onchange=async e=>{
     beforeCRM=null;
     const {added,filled}=mergeInto(rows,extra);
     resetView();render(true);keep();saveResults();
-    $('status').textContent=`Added ${added} businesses and enriched ${filled}.`;
+    $('status').textContent=added||filled?`Added ${added} businesses and enriched ${filled}.`:`All ${extra.length} places in this file are already loaded.`;
+    $('table-wrap').scrollIntoView({behavior:'smooth'});
   }catch(err){$('status').textContent='Import failed: '+err.message;}
+  toast($('status').textContent);
   e.target.value='';
 };
 
