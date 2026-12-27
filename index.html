@@ -1,0 +1,1393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local business finder v12</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:light;--bg:#eef3f1;--card:#fff;--ink:#17332d;--muted:#526c65;--line:#bfd0ca;--go:#0b6b57;--soft:#e3efeb;--warn:#9a5b13;--bad:#a1352b}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#10201c;--card:#182d27;--ink:#e3efeb;--muted:#9cb6ae;--line:#365048;--go:#4fc3a6;--soft:#203a32;--warn:#e5a95c;--bad:#f07a6e}}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1520px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{margin:0;font-size:26px}
+.sub{color:var(--muted);font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+input,select,textarea,button{font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+input[type="text"],input[type="search"]{flex:1;min-width:180px}
+button{cursor:pointer;background:var(--go);color:var(--bg);border-color:var(--go);font-weight:600}
+button.ghost{background:transparent;color:var(--ink)}
+button.active{background:var(--soft);color:var(--go);border-color:var(--go)}
+button:disabled{opacity:.45;cursor:default}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-size:20px}
+.stat span{font-size:12px;color:var(--muted)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chip{padding:4px 10px;border-radius:999px;font-size:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font-weight:500}
+.chip.active{background:var(--go);color:var(--bg);border-color:var(--go)}
+.queue-bar{display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:8px;border:1px solid var(--go);background:color-mix(in srgb,var(--go) 10%,var(--card));margin-bottom:12px}
+.queue-bar.open{display:flex}
+#map{height:430px;border-radius:8px;border:1px solid var(--line);display:none;margin-bottom:12px}
+.table{overflow:auto;max-height:620px;background:var(--card);border:1px solid var(--line);border-radius:8px}
+table{width:100%;min-width:1440px;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+th{position:sticky;top:0;background:var(--soft);cursor:pointer;z-index:2;user-select:none}
+tr.selected{background:color-mix(in srgb,var(--go) 10%,transparent)}
+tr.queued{outline:2px solid var(--go);outline-offset:-2px}
+td a{color:var(--go)}
+.pill{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11.5px;background:var(--soft);color:var(--ink)}
+.pill.ok{background:color-mix(in srgb,var(--go) 18%,transparent);color:var(--go)}
+.pill.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.pill.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.drawer{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;justify-content:flex-end;z-index:2000}
+.drawer.open{display:flex}
+.drawer-card{width:min(500px,100%);height:100%;background:var(--card);padding:20px;overflow:auto;border-left:1px solid var(--line)}
+.drawer-card h2{margin:0 0 8px}
+.field{margin-bottom:10px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+.mini{font-size:12px;color:var(--muted)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hist{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-direction:column;gap:5px}
+.hist li{font-size:12px;padding:6px 8px;border-radius:6px;background:var(--soft)}
+.recent{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.bars{display:grid;gap:6px;margin-top:8px}
+.bar-row{display:grid;grid-template-columns:130px 1fr 72px;gap:8px;align-items:center;font-size:12px}
+.bar-track{height:8px;border-radius:999px;background:var(--soft);overflow:hidden}
+.bar-fill{height:100%;background:var(--go)}
+.popup-btn{margin-top:6px;padding:4px 8px;font-size:12px}
+.toast{position:fixed;bottom:18px;right:18px;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:2200}
+.toast.show{opacity:1}
+th[data-dir]:not([data-dir=""])::after{content:attr(data-dir);margin-inline-start:4px;font-size:10px}
+th{white-space:nowrap}
+#city{flex:1 1 240px}
+#area{max-width:200px}
+#sort-m{display:none}
+#map-note{display:none}
+@media(min-width:721px){td[data-label="Category"],td[data-label="Map"],td[data-label="Score"]{overflow-wrap:normal}}
+@media(max-width:720px){
+  body{padding:12px}
+  #sort-m{display:block}
+  .table{max-height:none;overflow:visible;background:none;border:0}
+  table,tbody,tr,td{display:block;min-width:0;width:100%}
+  thead{display:none}
+  tr{background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:10px;padding:6px 0}
+  td{border:0;padding:3px 12px}
+  td:empty{display:none}
+  td[data-label]:not([data-label=""])::before{content:attr(data-label) ": ";color:var(--muted);font-size:12px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Local business finder <span class="pill ok">v12</span></h1>
+      <div class="sub">Auto-failover Overpass, Nominatim fallback, saved campaigns, vCard/CSV/Excel/JSON exports, WA queue &amp; CRM.</div>
+    </div>
+    <div class="bar">
+      <button id="view-table" type="button" class="active">Table</button>
+      <button id="view-map" type="button" class="ghost">Map</button>
+      <button id="view-split" type="button" class="ghost">Split</button>
+      <button id="toggle-pipe" type="button" class="ghost">Pipeline</button>
+      <button id="toggle-camp" type="button" class="ghost">Campaigns</button>
+    </div>
+  </header>
+
+  <div class="recent" id="recent-searches" aria-label="Recent searches"></div>
+
+  <form id="f" class="row">
+    <input id="city" type="text" required placeholder="City, country (e.g. Cairo, Egypt)" aria-label="City">
+    <select id="area" aria-label="Where to search">
+      <option value="">By city name</option>
+      <option value="31.2200,30.2400,31.4200,30.3800">Shibin El Qanater / Kafr Shebeen</option>
+      <option value="31.3800,29.9600,31.5600,30.0900">New Cairo (5th Settlement)</option>
+      <option value="31.1200,29.9200,31.5800,30.2200">Greater Cairo</option>
+      <option value="map">Current map view</option>
+    </select>
+    <select id="type" aria-label="Business type"></select>
+    <input id="custom-tag" type="text" style="flex:none;width:190px;display:none" placeholder="e.g. shop=pet amenity=spa" aria-label="Custom OSM filter">
+    <select id="km" aria-label="Search area">
+      <option value="0">City area</option>
+      <option value="10">+10 km around</option>
+      <option value="25">+25 km around</option>
+    </select>
+    <select id="mirror" aria-label="Overpass server">
+      <option value="auto">Overpass: Auto failover</option>
+      <option value="https://overpass-api.de/api/interpreter">Overpass: Main (DE)</option>
+      <option value="https://overpass.private.coffee/api/interpreter">Overpass: Private.coffee</option>
+      <option value="https://maps.vk.com/osm/tools/overpass/api/interpreter">Overpass: VK Maps</option>
+    </select>
+    <button id="go">Search</button>
+    <button id="cancel" type="button" class="ghost" disabled>Cancel</button>
+    <button id="xlsx" type="button" disabled>Excel</button>
+    <button id="csv" type="button" disabled>CSV</button>
+    <button id="vcf" type="button" disabled>vCard</button>
+    <button id="json-exp" type="button" disabled>Backup JSON</button>
+    <label class="button ghost" style="display:inline-flex;align-items:center;padding:9px 11px;border:1px solid var(--line);border-radius:7px;cursor:pointer">
+      Restore JSON <input id="json-imp" type="file" accept=".json" hidden>
+    </label>
+  </form>
+
+  <div class="row">
+    <input id="one-name" type="text" placeholder="Add one business by name (near the city above)" aria-label="Business name">
+    <button id="one-go" type="button" class="ghost">Find &amp; add</button>
+  </div>
+
+  <p id="status" role="status">Enter a city and choose a business type.</p>
+
+  <div class="panel" id="camp-panel" style="display:none">
+    <div class="row" style="margin-bottom:6px;align-items:center">
+      <strong>Saved campaigns</strong>
+      <input id="camp-name" type="text" placeholder="Campaign name (e.g. Cairo Cafés Q1)" aria-label="Campaign name">
+      <button id="save-camp" type="button" disabled>Save current results</button>
+    </div>
+    <div class="row" id="camp-list" style="margin-bottom:0"></div>
+  </div>
+
+  <div class="panel" id="pipe-panel" style="display:none">
+    <div class="bar" style="justify-content:space-between">
+      <strong>Pipeline &amp; category breakdown</strong>
+      <span class="mini" id="pipe-summary"></span>
+    </div>
+    <div class="bars" id="pipe-bars"></div>
+  </div>
+
+  <div class="queue-bar" id="queue-bar">
+    <div>
+      <strong id="q-title">Assisted Queue</strong>
+      <div class="mini" id="q-sub">Select leads or start from filtered rows.</div>
+    </div>
+    <div class="bar">
+      <button id="q-open-wa" type="button">Open WhatsApp &amp; log</button>
+      <button id="q-copy-msg" type="button" class="ghost">Copy message</button>
+      <button id="q-skip" type="button" class="ghost">Skip</button>
+      <button id="q-stop" type="button" class="ghost">Stop</button>
+    </div>
+  </div>
+
+  <div class="stats" id="stats">
+    <div class="stat"><b id="s-total">0</b><span>Total loaded</span></div>
+    <div class="stat"><b id="s-shown">0</b><span>Filtered</span></div>
+    <div class="stat"><b id="s-phone">0</b><span>With phone</span></div>
+    <div class="stat"><b id="s-web">0</b><span>With website/social</span></div>
+    <div class="stat"><b id="s-contacted">0</b><span>Contacted / active</span></div>
+    <div class="stat"><b id="s-followup">0</b><span>Follow-ups due</span></div>
+    <div class="stat"><b id="s-avg">0</b><span>Avg score</span></div>
+  </div>
+
+  <div class="panel">
+    <div class="chips" id="quick-chips">
+      <button type="button" class="chip active" data-preset="all">All leads</button>
+      <button type="button" class="chip" data-preset="hot">Hot (70+ &amp; phone)</button>
+      <button type="button" class="chip" data-preset="no-web">Needs website</button>
+      <button type="button" class="chip" data-preset="due">Follow-up due</button>
+      <button type="button" class="chip" data-preset="pipeline">In pipeline</button>
+      <button type="button" class="chip" data-preset="crm">My saved leads</button>
+      <button type="button" class="ghost" id="clear-pin" style="display:none;padding:4px 10px;font-size:12px">✕ Clear map pin</button>
+    </div>
+
+    <div class="row" style="margin-bottom:8px">
+      <input id="find" type="search" placeholder="Filter by name, address, phone, note, tag, category…" aria-label="Filter results">
+      <label style="align-self:center"><input id="phone" type="checkbox"> Phone</label>
+      <label style="align-self:center"><input id="email-only" type="checkbox"> Email</label>
+      <label style="align-self:center"><input id="web-only" type="checkbox"> Web/Social</label>
+      <label style="align-self:center"><input id="no-web" type="checkbox"> Missing site</label>
+      <label style="align-self:center"><input id="due-only" type="checkbox"> Due</label>
+      <label style="align-self:center"><input id="dedupe-phone" type="checkbox"> Unique phone</label>
+      <select id="cat" aria-label="Filter by category"><option value="">All categories</option></select>
+      <select id="only" aria-label="Filter by status"><option value="">All statuses</option></select>
+      <select id="min-score" aria-label="Minimum outreach score">
+        <option value="0">Any score</option>
+        <option value="40">Score 40+</option>
+        <option value="70">Score 70+</option>
+      </select>
+    </div>
+
+    <div class="row" style="margin-bottom:8px;align-items:center">
+      <label>Add Overture GeoJSON: <input id="file" type="file" accept=".geojson,.json"></label>
+      <a href="https://explore.overturemaps.org" target="_blank" rel="noopener" style="color:var(--go)">Overture Explorer</a>
+      <span class="mini" id="cmd-wrap">CLI: <code id="cmd" style="user-select:all">Search a city first.</code></span>
+      <button id="copy-cmd" type="button" class="ghost">Copy CLI</button>
+    </div>
+
+    <div class="row" style="margin-bottom:0;align-items:flex-start">
+      <select id="slot" aria-label="Saved message">
+        <option value="msg">Template 1</option>
+        <option value="msg2">Template 2</option>
+        <option value="msg3">Template 3</option>
+      </select>
+      <textarea id="msg" rows="2" style="flex:1;min-width:240px" aria-label="WhatsApp template" placeholder="Hi {name} ({category}), reaching out from…"></textarea>
+      <input id="cc" type="text" inputmode="numeric" style="flex:none;width:170px" aria-label="Country code" placeholder="Country code (e.g. 20)">
+    </div>
+    <div class="bar" style="margin-top:8px">
+      <label class="mini">Daily WhatsApp limit <input id="wa-limit" type="number" min="1" max="500" style="width:80px"></label>
+      <span class="mini" id="wa-count"></span>
+    </div>
+  </div>
+
+  <div class="row" id="bulk-bar" style="align-items:center">
+    <label style="align-self:center"><input id="select-all" type="checkbox"> Select page (<span id="sel-count">0</span>)</label>
+    <select id="sort-m" aria-label="Sort by">
+      <option value="">Sort: default</option>
+      <option value="0:1">Name</option>
+      <option value="10:-1">Highest score</option>
+      <option value="11:1">Status</option>
+    </select>
+    <button id="start-queue" type="button" disabled>Start WA queue</button>
+    <select id="bulk-status" aria-label="Bulk status"><option value="">Set status…</option></select>
+    <input id="bulk-tag" type="text" style="flex:none;width:180px" placeholder="Add tag to selected" aria-label="Bulk tag">
+    <button id="apply-bulk" type="button" class="ghost" disabled>Apply</button>
+    <button id="copy-phones" type="button" class="ghost" disabled>Copy phones</button>
+    <button id="copy-emails" type="button" class="ghost" disabled>Copy emails</button>
+    <button id="clear-data" type="button" class="ghost">Clear saved leads</button>
+  </div>
+
+  <p class="mini" id="map-note">Map tiles may show "Access blocked" when this page is opened directly from disk. Serve the folder instead: run <code>python -m http.server</code> in it, then open <code>http://localhost:8000</code>.</p>
+  <div id="map"></div>
+
+  <div class="table" id="table-wrap">
+    <table>
+      <thead><tr id="head"></tr></thead>
+      <tbody id="out"></tbody>
+    </table>
+  </div>
+
+  <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px">
+    <div class="mini" id="page-info">0 rows</div>
+    <div class="bar">
+      <select id="page-size" aria-label="Rows per page">
+        <option value="100">100 / page</option>
+        <option value="250" selected>250 / page</option>
+        <option value="500">500 / page</option>
+      </select>
+      <button id="prev-page" type="button" class="ghost" disabled>Prev</button>
+      <button id="next-page" type="button" class="ghost" disabled>Next</button>
+    </div>
+  </div>
+
+  <p class="mini" style="margin-top:14px">
+    Data © OpenStreetMap contributors (ODbL). Imported places © Overture Maps Foundation. Assisted queue opens one <code>wa.me</code> tab at a time on click.
+  </p>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h2 id="d-name">Lead</h2>
+      <button id="d-close" type="button" class="ghost">Close</button>
+    </div>
+    <div id="d-meta" class="mini" style="margin-bottom:12px"></div>
+    <div class="field"><label>Status</label><select id="d-status"></select></div>
+    <div class="field"><label>Follow-up date</label><input id="d-followup" type="date">
+      <div class="bar" style="margin-top:6px">
+        <button type="button" class="chip" data-days="1">+1 day</button>
+        <button type="button" class="chip" data-days="3">+3 days</button>
+        <button type="button" class="chip" data-days="7">+7 days</button>
+        <button type="button" class="chip" data-days="">Clear</button>
+      </div></div>
+    <div class="field"><label>Tags (comma separated)</label><input id="d-tags" type="text" placeholder="vip, call-morning, needs-website"></div>
+    <div class="field"><label>Notes</label><textarea id="d-notes" rows="4" placeholder="Call outcomes, decision maker, objections…"></textarea></div>
+    <div class="field"><label>WhatsApp preview</label><textarea id="d-wa" rows="3" readonly></textarea></div>
+    <div class="bar" style="margin-bottom:12px">
+      <button id="d-save" type="button">Save lead</button>
+      <button id="d-log-call" type="button" class="ghost">Log call</button>
+      <a id="d-map" href="#" target="_blank" rel="noopener">Open OSM</a>
+    </div>
+    <div class="field">
+      <label>Activity log</label>
+      <ul class="hist" id="d-hist"></ul>
+    </div>
+  </div>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const LIMIT=5000;
+const MIRRORS=[
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.vk.com/osm/tools/overpass/api/interpreter'
+];
+const HEAD=['Name','Phone','Email','Website','Facebook','Instagram','Hours','Address','Category','Map'];
+const STATES=['New','Contacted','Interested','Not interested','Do not contact'];
+const TYPES={
+  'All businesses':'shop office craft amenity=restaurant|cafe|fast_food|pharmacy|clinic|doctors|dentist|bank tourism=hotel|guest_house',
+  'Custom OSM filter':'__CUSTOM__',
+  'Restaurants & fast food':'amenity=restaurant|fast_food',
+  'Cafés':'amenity=cafe|ice_cream',
+  'Pharmacies':'amenity=pharmacy shop=chemist',
+  'Dentists':'amenity=dentist healthcare=dentist',
+  'Clinics & doctors':'amenity=clinic|doctors|hospital healthcare=clinic|doctor|centre',
+  'Supermarkets & groceries':'shop=supermarket|convenience|greengrocer',
+  'Clothing & shoes':'shop=clothes|boutique|shoes',
+  'Car repair & parts':'shop=car_repair|tyres|car_parts',
+  'Hair & beauty':'shop=hairdresser|beauty',
+  'Hotels & guest houses':'tourism=hotel|guest_house|hostel|motel|apartment',
+  'Schools & colleges':'amenity=school|kindergarten|college|university',
+  'Banks & exchange':'amenity=bank|bureau_de_change',
+  'Bakeries & sweets':'shop=bakery|pastry|confectionery',
+  'Electronics & phones':'shop=electronics|mobile_phone|computer',
+  'Furniture':'shop=furniture|interior_decoration',
+  'Gyms':'leisure=fitness_centre|sports_centre',
+  'Lawyers':'office=lawyer|notary',
+  'Estate agents':'office=estate_agent'
+};
+for(const [name,value] of Object.entries(TYPES)) $('type').add(new Option(name,value));
+$('only').add(new Option('In pipeline','pipeline'));
+for(const s of STATES){
+  $('only').add(new Option(s));
+  $('bulk-status').add(new Option(s));
+  $('d-status').add(new Option(s));
+}
+$('type').onchange=()=>{$('custom-tag').style.display=$('type').value==='__CUSTOM__'?'':'none';};
+
+let rows=[],shown=[],selected=new Set(),queue=[],queueIdx=0,page=0,sortCol=-1,sortDir=1,activeKey=null,abortCtrl=null;
+let saved={},notes={},dates={},followups={},tagsMap={},historyMap={},recentSearches=[],campaigns=[];
+let map=null,markersLayer=null,radiusCircle=null,lastBoundsSig='',toastTimer=null;
+let leadRows={},beforeCRM=null,pin=null,lastPlace=null,keepTimer=null,queueTimer=null;
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=k=>{try{return localStorage.getItem(k)||'';}catch{return '';}};
+const store=(k,v)=>{try{localStorage.setItem(k,v);}catch{$('status').textContent='Browser storage is full or blocked.';}};
+function toast(msg){
+  const t=$('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+try{
+  saved=JSON.parse(load('leadStatus')||'{}');
+  notes=JSON.parse(load('leadNotes')||'{}');
+  dates=JSON.parse(load('leadDates')||'{}');
+  followups=JSON.parse(load('leadFollowups')||'{}');
+  tagsMap=JSON.parse(load('leadTags')||'{}');
+  historyMap=JSON.parse(load('leadHistory')||'{}');
+  recentSearches=JSON.parse(load('recentSearches')||'[]');
+  campaigns=JSON.parse(load('savedCampaigns')||'[]');
+  leadRows=JSON.parse(load('leadRows')||'{}');
+}catch{}
+// Large data (campaigns, last results) lives in IndexedDB; localStorage is only ~5 MB.
+const idb={
+  db:null,
+  open(){return this.db||(this.db=new Promise((ok,no)=>{const q=indexedDB.open('lbf',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);}));},
+  async run(mode,fn){const db=await this.open();return new Promise((ok,no)=>{const tx=db.transaction('kv',mode),q=fn(tx.objectStore('kv'));tx.oncomplete=()=>ok(q.result);tx.onerror=tx.onabort=()=>no(tx.error);});},
+  get(k){return this.run('readonly',x=>x.get(k));},
+  set(k,v){return this.run('readwrite',x=>x.put(v,k));}
+};
+async function saveCampaigns(){
+  const list=campaigns.slice(0,12);
+  try{await idb.set('campaigns',list);try{localStorage.removeItem('savedCampaigns');}catch{}}
+  catch{store('savedCampaigns',JSON.stringify(list));}
+}
+const saveResults=()=>idb.set('lastRows',beforeCRM||rows).catch(()=>{});
+const hasCRM=k=>!!(saved[k]||notes[k]||followups[k]||tagsMap[k]||historyMap[k]);
+const snapshotLeads=()=>{for(const r of rows){const k=key(r);if(hasCRM(k)) leadRows[k]=r;}};
+const keep=()=>{
+  clearTimeout(keepTimer);keepTimer=null;
+  snapshotLeads();
+  store('leadRows',JSON.stringify(leadRows));
+  store('leadStatus',JSON.stringify(saved));
+  store('leadNotes',JSON.stringify(notes));
+  store('leadDates',JSON.stringify(dates));
+  store('leadFollowups',JSON.stringify(followups));
+  store('leadTags',JSON.stringify(tagsMap));
+  store('leadHistory',JSON.stringify(historyMap));
+  store('recentSearches',JSON.stringify(recentSearches.slice(0,8)));
+};
+const keepSoon=()=>{clearTimeout(keepTimer);keepTimer=setTimeout(keep,400);};
+window.addEventListener('pagehide',()=>{if(keepTimer) keep();});
+const today=()=>new Date().toLocaleDateString('en-CA');
+const nowStamp=()=>today()+' '+new Date().toTimeString().slice(0,5);
+const key=r=>r[0]+'|'+r[9];
+const state=r=>saved[key(r)]||'New';
+
+/* ---------- phones ---------- */
+const DIAL={EG:'20',SA:'966',AE:'971',JO:'962',LB:'961',KW:'965',QA:'974',BH:'973',OM:'968',IQ:'964',MA:'212',DZ:'213',TN:'216',LY:'218',SD:'249',PS:'970',YE:'967',SY:'963',TR:'90',GB:'44',US:'1',CA:'1',FR:'33',DE:'49',IT:'39',ES:'34',IN:'91'};
+const MOBILE={'20':/^201[0125]\d{8}$/,'966':/^9665\d{8}$/,'971':/^9715\d{8}$/};
+const splitPhones=v=>String(v||'').split(/[;,]|\s\/\s/).map(x=>x.trim()).filter(Boolean);
+const ccCode=()=>$('cc').value.replace(/\D/g,'');
+const latin=v=>String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+function normalizePhone(raw,code){
+  const v=latin(raw).replace(/\(0\)/g,'').trim();
+  const d=v.replace(/\D/g,'');
+  let n='';
+  if(v.startsWith('+')) n=d;
+  else if(d.startsWith('00')) n=d.slice(2);
+  else if(code&&d.startsWith('0')) n=code+d.slice(1);
+  else if(code&&d.startsWith(code)&&d.length>=code.length+8) n=d;
+  if(code&&code!=='39'&&n.startsWith(code+'0')) n=code+n.slice(code.length+1);
+  return n.length>=8&&n.length<=15?n:'';
+}
+const isMobile=n=>{const c=Object.keys(MOBILE).find(c=>n.startsWith(c));return !c||MOBILE[c].test(n);};
+const allNums=r=>splitPhones(r[1]).map(p=>normalizePhone(p,ccCode())).filter(Boolean);
+const waNumber=r=>{const n=allNums(r);return n.find(isMobile)||n[0]||'';};
+function uniquePhones(list){
+  const seen=new Map();
+  for(const v of list) for(let p of splitPhones(v)){
+    const wa=p.match(/(?:wa\.me\/|[?&]phone=)\+?(\d+)/);
+    if(wa) p='+'+wa[1];
+    const k=latin(p).replace(/\D/g,'').slice(-9)||p;
+    if(!seen.has(k)) seen.set(k,p);
+  }
+  return [...seen.values()].join('; ');
+}
+
+/* ---------- duplicates ---------- */
+function distanceMeters(a,b){
+  if(!a||!b) return Infinity;
+  const rad=d=>d*Math.PI/180;
+  const h=Math.sin(rad(b[0]-a[0])/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(rad(b[1]-a[1])/2)**2;
+  return 12742000*Math.asin(Math.sqrt(h));
+}
+const normName=x=>String(x).toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const fbId=u=>{const id=(String(u).match(/facebook\.com\/(?:profile\.php\?id=)?([\w.]{5,})/i)||[])[1]||'';return /^(pages|people|sharer|profile\.php|groups)$/i.test(id)?'':id.toLowerCase();};
+function matchKeys(r){
+  const out=[],n=normName(r[0]),f=fbId(r[4]||r[3]);
+  if(n&&r[0]!=='(unnamed)') out.push(['n:'+n,150]);
+  if(f) out.push(['f:'+f,150]);
+  for(const p of splitPhones(r[1])){const d=latin(p).replace(/\D/g,'');if(d.length>=9) out.push(['p:'+d.slice(-9),50]);}
+  return out;
+}
+function moveCRM(from,to){
+  if(from===to) return;
+  if(saved[from]==='Do not contact') saved[to]=saved[from];
+  for(const m of [saved,notes,dates,followups,tagsMap,historyMap]) if(m[from]!=null&&m[to]==null) m[to]=m[from];
+  delete leadRows[from];
+}
+// Merges `extra` into `base`: same name/Facebook within 150 m, or same phone within 50 m.
+function mergeInto(base,extra){
+  const index=new Map();
+  const put=r=>{for(const [k] of matchKeys(r)){if(!index.has(k))index.set(k,[]);index.get(k).push(r);}};
+  base.forEach(put);
+  let added=0,filled=0;
+  for(const row of extra){
+    const at=parseCoords(row[9]);
+    let old=null;
+    for(const [k,max] of matchKeys(row)){old=(index.get(k)||[]).find(r=>distanceMeters(parseCoords(r[9]),at)<=max);if(old)break;}
+    if(!old){base.push(row);put(row);added++;continue;}
+    let changed=false;
+    old.forEach((v,i)=>{if(!v&&row[i]){old[i]=row[i];changed=true;}});
+    const phones=uniquePhones([old[1],row[1]]);
+    if(phones!==old[1]){old[1]=phones;changed=true;}
+    if(changed){filled++;put(old);}
+    moveCRM(key(row),key(old));
+  }
+  return {added,filled};
+}
+
+/* ---------- WhatsApp pacing ---------- */
+const WA_STORAGE_KEY='lbf_v11_wa_log',WA_COOLDOWN=4000;
+function waLog(){
+  let v={};
+  try{v=JSON.parse(load(WA_STORAGE_KEY)||'{}');}catch{}
+  return {date:today(),count:v.date===today()?v.count||0:0,lastSentAt:v.lastSentAt||0};
+}
+function canSendWa(){
+  const log=waLog(),limit=Math.max(1,Number($('wa-limit').value)||40);
+  const wait=Math.max(0,Math.ceil((WA_COOLDOWN-(Date.now()-log.lastSentAt))/1000));
+  return {allowed:log.count<limit&&!wait,count:log.count,limit,wait};
+}
+const waBlocked=g=>g.count>=g.limit?`Daily limit of ${g.limit} reached`:`Wait ${g.wait}s`;
+function updateWaCount(){const g=canSendWa();$('wa-count').textContent=`Opened today: ${g.count}/${g.limit}`;}
+function recordWaLaunch(){
+  const log=waLog();
+  store(WA_STORAGE_KEY,JSON.stringify({date:log.date,count:log.count+1,lastSentAt:Date.now()}));
+  updateWaCount();
+}
+
+// Turns bare domains and social handles into safe https links ('' if not linkable).
+function toURL(col,v){
+  if(/^https?:\/\//i.test(v)) return v;
+  const site=col===4?'facebook':col===5?'instagram':'';
+  if(site){
+    if(v.toLowerCase().includes(site+'.com/')) return 'https://'+v.replace(/^\/+/,'');
+    return /^@?[\w.\-]+$/.test(v)?`https://www.${site}.com/${v.replace(/^@/,'')}`:'';
+  }
+  return /^[^\s\/@:]+\.[a-z]{2,}(\/\S*)?$/i.test(v)?'https://'+v:'';
+}
+
+function addHist(k,text){
+  const list=historyMap[k]||(historyMap[k]=[]);
+  list.unshift(`${nowStamp()} — ${text}`);
+  if(list.length>25) list.length=25;
+}
+
+function renderRecent(){
+  const wrap=$('recent-searches');
+  wrap.textContent='';
+  if(!recentSearches.length) return;
+  const lbl=document.createElement('span');
+  lbl.className='mini';lbl.style.alignSelf='center';lbl.textContent='Recent:';
+  wrap.appendChild(lbl);
+  for(const item of recentSearches){
+    const b=document.createElement('button');
+    b.type='button';b.className='chip';
+    b.textContent=`${item.city} (${item.label}${item.km!=='0'?' +'+item.km+'km':''})`;
+    b.onclick=()=>{
+      $('area').value=item.area||'';
+      $('area').onchange();
+      $('city').value=item.city;
+      $('type').value=item.type;
+      $('type').onchange();
+      $('custom-tag').value=item.custom||'';
+      $('km').value=item.km;
+      $('f').requestSubmit();
+    };
+    wrap.appendChild(b);
+  }
+}
+$('area').onchange=()=>{$('city').required=!$('area').value;};
+renderRecent();
+
+function renderCampaigns(){
+  const wrap=$('camp-list');wrap.textContent='';
+  if(!campaigns.length){
+    const m=document.createElement('span');m.className='mini';m.textContent='No saved campaigns yet.';
+    wrap.appendChild(m);return;
+  }
+  campaigns.forEach((c,idx)=>{
+    const chip=document.createElement('div');chip.className='bar';
+    const b=document.createElement('button');b.type='button';b.className='chip';
+    b.textContent=`${c.name} (${c.rows.length})`;
+    b.onclick=()=>{
+      rows=c.rows.map(r=>[...r]);resetView();
+      render(true);saveResults();toast('Loaded campaign: '+c.name);
+    };
+    const del=document.createElement('button');del.type='button';del.className='ghost';del.textContent='×';
+    del.title='Delete campaign';
+    del.onclick=()=>{if(!confirm(`Delete campaign "${c.name}"?`)) return;campaigns.splice(idx,1);saveCampaigns();renderCampaigns();};
+    chip.append(b,del);wrap.appendChild(chip);
+  });
+}
+renderCampaigns();
+
+$('save-camp').onclick=()=>{
+  if(!rows.length) return;
+  const name=($('camp-name').value.trim()||`${$('city').value.trim()||'Campaign'} — ${today()}`);
+  campaigns.unshift({name,savedAt:nowStamp(),rows:rows.slice(0,LIMIT).map(r=>[...r])});
+  campaigns=campaigns.slice(0,12);
+  $('camp-name').value='';
+  saveCampaigns();renderCampaigns();toast('Saved campaign: '+name);
+};
+
+function scoreLead(r){
+  let s=0;
+  if(r[1]) s+=35;
+  if(r[2]) s+=20;
+  if(r[3]) s+=15;
+  if(r[4]||r[5]) s+=10;
+  if(r[6]) s+=10;
+  if(r[7]) s+=10;
+  return s;
+}
+function waText(r){
+  const name=r[0]==='(unnamed)'?'':r[0];
+  return $('msg').value.replaceAll('{name}',name).replaceAll('{category}',(r[8]||'').replace(/_/g,' ')).replaceAll('{address}',r[7]||'');
+}
+function waLinkFor(row){
+  const num=waNumber(row);
+  return num?'https://wa.me/'+num+'?text='+encodeURIComponent(waText(row)):'';
+}
+function link(parent,url,text){
+  const a=parent.appendChild(document.createElement('a'));
+  a.href=url;a.textContent=text;
+  if(/^https?:/i.test(url)){a.target='_blank';a.rel='noopener';}
+  return a;
+}
+function phoneLine(line,phone,row){
+  line.append(phone+' ');
+  link(line,'tel:'+latin(phone).replace(/[^\d+]/g,''),'Call');
+  const num=normalizePhone(phone,ccCode());
+  if(!num) return;
+  const url=()=>'https://wa.me/'+num+'?text='+encodeURIComponent(waText(row));
+  line.append(' · ');
+  const a=link(line,url(),'WhatsApp');
+  a.onclick=e=>{
+    const g=canSendWa();
+    if(!g.allowed){e.preventDefault();toast(waBlocked(g));return;}
+    recordWaLaunch();
+    a.href=url();
+    const k=key(row);
+    setTimeout(()=>{
+      dates[k]=today();
+      if(state(row)==='New') saved[k]='Contacted';
+      addHist(k,'Opened WhatsApp outreach');
+      keep();render();
+    });
+  };
+}
+
+$('msg').value=load('wa_'+$('slot').value);
+$('msg').oninput=()=>store('wa_'+$('slot').value,$('msg').value);
+$('slot').onchange=()=>{$('msg').value=load('wa_'+$('slot').value);};
+$('cc').value=load('wa_cc');
+$('cc').onchange=()=>{store('wa_cc',$('cc').value);syncQueueBar();render();};
+$('wa-limit').value=load('wa_limit')||40;
+$('wa-limit').onchange=()=>{store('wa_limit',$('wa-limit').value);updateWaCount();syncQueueBar();};
+updateWaCount();
+
+function fillCategories(){
+  const count=new Map();
+  for(const r of rows) if(r[8]) count.set(r[8],(count.get(r[8])||0)+1);
+  $('cat').length=1;
+  for(const [c,n] of [...count].sort((a,b)=>b[1]-a[1])) $('cat').add(new Option(`${c.replace(/_/g,' ')} (${n})`,c));
+}
+
+function renderPipeline(){
+  const bars=$('pipe-bars');bars.textContent='';
+  const total=rows.length||1;
+  for(const s of STATES){
+    const n=rows.filter(r=>state(r)===s).length;
+    const pct=Math.round(n*100/total);
+    const div=document.createElement('div');div.className='bar-row';
+    const lbl=document.createElement('span');lbl.textContent=s;
+    const track=document.createElement('div');track.className='bar-track';
+    const fill=document.createElement('div');fill.className='bar-fill';fill.style.width=pct+'%';
+    track.appendChild(fill);
+    const cnt=document.createElement('span');cnt.textContent=`${n} (${pct}%)`;
+    div.append(lbl,track,cnt);
+    bars.appendChild(div);
+  }
+  const contacted=rows.filter(r=>state(r)!=='New').length;
+  const interested=rows.filter(r=>state(r)==='Interested').length;
+  $('pipe-summary').textContent=`Conversion rate: ${contacted?Math.round(interested*100/contacted):0}% of contacted`;
+}
+
+function updateStats(){
+  const t=today();
+  const avg=rows.length?Math.round(rows.reduce((a,r)=>a+scoreLead(r),0)/rows.length):0;
+  $('s-total').textContent=rows.length;
+  $('s-shown').textContent=shown.length;
+  $('s-phone').textContent=rows.filter(r=>r[1]).length;
+  $('s-web').textContent=rows.filter(r=>r[3]||r[4]||r[5]).length;
+  $('s-contacted').textContent=rows.filter(r=>['Contacted','Interested'].includes(state(r))).length;
+  $('s-followup').textContent=rows.filter(r=>{const d=followups[key(r)];return d&&d<=t&&state(r)!=='Do not contact';}).length;
+  $('s-avg').textContent=avg;
+  renderPipeline();
+}
+
+function parseCoords(url){
+  const m=url.match(/mlat=([-\d.]+)&mlon=([-\d.]+)/);
+  return m?[Number(m[1]),Number(m[2])]:null;
+}
+function statusColor(st){
+  if(st==='Interested') return '#0b6b57';
+  if(st==='Contacted') return '#2b7a9b';
+  if(st==='Do not contact') return '#a1352b';
+  if(st==='Not interested') return '#9a5b13';
+  return '#4fc3a6';
+}
+
+function renderMap(forceFit=false){
+  if(!window.L||getComputedStyle($('map')).display==='none') return;
+  if(!map){
+    map=L.map('map').setView([30.0444,31.2357],11);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors',referrerPolicy:'strict-origin-when-cross-origin'}).addTo(map);
+    markersLayer=L.layerGroup().addTo(map);
+    map.on('click',e=>{
+      const meters=(Number($('km').value)||5)*1000;
+      pin={at:[e.latlng.lat,e.latlng.lng],meters};
+      page=0;render();
+      $('status').textContent=`Map pin (${meters/1000} km): showing ${shown.length} leads inside.`;
+    });
+  }
+  if(radiusCircle){map.removeLayer(radiusCircle);radiusCircle=null;}
+  if(pin) radiusCircle=L.circle(pin.at,{radius:pin.meters,color:'#0b6b57',fillOpacity:.08,interactive:false}).addTo(map);
+  setTimeout(()=>map.invalidateSize(),60);
+  markersLayer.clearLayers();
+  const bounds=[];
+  for(const r of shown.slice(0,1500)){
+    const c=parseCoords(r[9]);
+    if(!c) continue;
+    bounds.push(c);
+    const st=state(r);
+    const k=encodeURIComponent(key(r));
+    const html=`<strong>${esc(r[0])}</strong> <span class="pill">${esc(st)}</span><br>${esc((r[8]||'').replace(/_/g,' '))} · Score ${scoreLead(r)}<br>${esc(r[1]||'No phone')}<br><button type="button" class="popup-btn" data-lead="${k}">Edit lead</button>`;
+    const marker=L.circleMarker(c,{radius:6,color:statusColor(st),fillColor:statusColor(st),fillOpacity:.82,bubblingMouseEvents:false}).bindPopup(html);
+    marker.on('popupopen',e=>{
+      const btn=e.popup.getElement()?.querySelector('.popup-btn');
+      if(btn) btn.onclick=()=>{const row=rows.find(x=>key(x)===decodeURIComponent(btn.dataset.lead));if(row)openDrawer(row);};
+    });
+    marker.addTo(markersLayer);
+  }
+  const sig=bounds.length?`${bounds.length}:${bounds[0][0].toFixed(2)},${bounds[0][1].toFixed(2)}`:'';
+  if(bounds.length&&!pin&&(forceFit||sig!==lastBoundsSig)){
+    lastBoundsSig=sig;
+    map.fitBounds(bounds,{padding:[24,24],maxZoom:15});
+  }
+}
+
+function syncQueueBar(){
+  clearTimeout(queueTimer);
+  const bar=$('queue-bar');
+  if(!queue.length||queueIdx>=queue.length){bar.classList.remove('open');return;}
+  bar.classList.add('open');
+  const row=queue[queueIdx];
+  const url=waLinkFor(row);
+  $('q-title').textContent=`Queue ${queueIdx+1}/${queue.length}: ${row[0]}`;
+  const g=canSendWa();
+  $('q-sub').textContent=url?`+${waNumber(row)} · Opened today ${g.count}/${g.limit}`:'No valid WhatsApp number (set country code or skip)';
+  $('q-open-wa').disabled=!url||!g.allowed;
+  $('q-open-wa').textContent=g.allowed?'Open WhatsApp & log':waBlocked(g);
+  if(g.wait&&g.count<g.limit) queueTimer=setTimeout(syncQueueBar,1000);
+}
+
+$('start-queue').onclick=()=>{
+  const pool=selected.size?rows.filter(r=>selected.has(key(r))):shown;
+  const blocked=new Set([...rows,...Object.values(leadRows)].filter(r=>state(r)==='Do not contact').flatMap(allNums));
+  const taken=new Set();
+  queue=pool.filter(r=>{
+    const n=waNumber(r);
+    if(!n||!isMobile(n)||taken.has(n)||blocked.has(n)||state(r)==='Do not contact') return false;
+    if(!selected.size&&(state(r)==='Not interested'||dates[key(r)]===today())) return false;
+    taken.add(n);return true;
+  });
+  queueIdx=0;
+  if(!queue.length){toast('No leads to queue: need a WhatsApp mobile number (check the country code).');}
+  syncQueueBar();render();
+};
+$('q-open-wa').onclick=()=>{
+  const row=queue[queueIdx];if(!row) return;
+  const url=waLinkFor(row);if(!url||!canSendWa().allowed) return;
+  recordWaLaunch();
+  window.open(url,'_blank','noopener');
+  const k=key(row);
+  dates[k]=today();
+  if(state(row)==='New') saved[k]='Contacted';
+  addHist(k,'Opened WhatsApp from queue');
+  keep();queueIdx++;syncQueueBar();render();
+};
+$('q-copy-msg').onclick=()=>{
+  const row=queue[queueIdx];if(!row) return;
+  navigator.clipboard?.writeText(waText(row));toast('Copied message');
+};
+$('q-skip').onclick=()=>{queueIdx++;syncQueueBar();render();};
+$('q-stop').onclick=()=>{queue=[];queueIdx=0;syncQueueBar();render();};
+
+function render(forceMapFit=false){
+  const pageSize=Number($('page-size').value)||250;
+  const word=$('find').value.trim().toLowerCase();
+  const minScore=Number($('min-score').value)||0;
+  const t=today();
+  const seenPhones=new Set();
+  const activeQueueKey=queue[queueIdx]?key(queue[queueIdx]):null;
+
+  shown=rows.filter(r=>{
+    const k=key(r);
+    if($('phone').checked&&!r[1]) return false;
+    if($('email-only').checked&&!r[2]) return false;
+    if($('web-only').checked&&!(r[3]||r[4]||r[5])) return false;
+    if($('no-web').checked&&r[3]) return false;
+    if($('due-only').checked&&!(followups[k]&&followups[k]<=t&&state(r)!=='Do not contact')) return false;
+    const st=$('only').value;
+    if(st==='pipeline'){if(!['Contacted','Interested'].includes(state(r))) return false;}
+    else if(st&&state(r)!==st) return false;
+    if(pin&&!(distanceMeters(parseCoords(r[9]),pin.at)<=pin.meters)) return false;
+    if($('cat').value&&r[8]!==$('cat').value) return false;
+    if(scoreLead(r)<minScore) return false;
+    if(word){
+      const hay=(r.join(' ')+' '+(notes[k]||'')+' '+(tagsMap[k]||'')+' '+state(r)).toLowerCase();
+      if(!hay.includes(word)) return false;
+    }
+    if($('dedupe-phone').checked&&r[1]){
+      const ids=splitPhones(r[1]).map(p=>latin(p).replace(/\D/g,'').slice(-9)).filter(Boolean);
+      if(ids.some(i=>seenPhones.has(i))) return false;
+      ids.forEach(i=>seenPhones.add(i));
+    }
+    return true;
+  });
+
+  if(sortCol>=0){
+    const val=r=>sortCol===10?scoreLead(r):sortCol===11?STATES.indexOf(state(r)):r[sortCol];
+    shown=[...shown].sort((a,b)=>{
+      const x=val(a),y=val(b);
+      if(x===''||y==='') return (x==='')-(y===''); // blanks always last
+      return (typeof x==='number'?x-y:x.localeCompare(y,undefined,{numeric:true}))*sortDir;
+    });
+  }
+  $('head').querySelectorAll('th[data-col]').forEach(th=>th.dataset.dir=+th.dataset.col===sortCol?(sortDir>0?'▲':'▼'):'');
+
+  const maxPage=Math.max(0,Math.ceil(shown.length/pageSize)-1);
+  if(page>maxPage) page=maxPage;
+  const slice=shown.slice(page*pageSize,(page+1)*pageSize);
+
+  $('out').textContent='';
+  for(const row of slice){
+    const k=key(row);
+    const tr=$('out').insertRow();
+    if(selected.has(k)) tr.classList.add('selected');
+    if(k===activeQueueKey) tr.classList.add('queued');
+
+    const cbTd=tr.insertCell();
+    const cb=cbTd.appendChild(document.createElement('input'));
+    cb.type='checkbox';cb.checked=selected.has(k);
+    cb.onchange=()=>{if(cb.checked)selected.add(k);else selected.delete(k);tr.classList.toggle('selected',cb.checked);syncBulk();};
+
+    row.forEach((cell,i)=>{
+      const td=tr.insertCell();
+      if(i===9) return link(td,cell,'Map');
+      if(i<1||i>5){td.textContent=cell;return;}
+      for(const part of (i===1?splitPhones(cell):cell.split(';').map(x=>x.trim()).filter(Boolean))){
+        const line=td.appendChild(document.createElement('div'));
+        if(i===1&&state(row)!=='Do not contact') phoneLine(line,part,row);
+        else if(i===2&&state(row)!=='Do not contact') link(line,'mailto:'+part,part);
+        else if(i>2&&toURL(i,part)) link(line,toURL(i,part),part);
+        else line.textContent=part;
+      }
+    });
+
+    const sc=scoreLead(row);
+    const scTd=tr.insertCell();
+    const pill=scTd.appendChild(document.createElement('span'));
+    pill.className='pill '+(sc>=70?'ok':sc>=40?'warn':'bad');
+    pill.textContent=sc;
+
+    const stTd=tr.insertCell();
+    const pick=stTd.appendChild(document.createElement('select'));
+    for(const s of STATES) pick.add(new Option(s));
+    pick.value=state(row);
+    pick.onchange=()=>{
+      saved[k]=pick.value;
+      if(pick.value==='Contacted')dates[k]=today();
+      addHist(k,'Status -> '+pick.value);
+      keep();render();
+    };
+    if(followups[k]){
+      const f=stTd.appendChild(document.createElement('div'));
+      f.className='mini';
+      f.textContent=(followups[k]<=t?'Due ':'Follow-up ')+followups[k];
+    }
+
+    const noteTd=tr.insertCell();
+    const note=noteTd.appendChild(document.createElement('input'));
+    note.value=notes[k]||'';note.placeholder='Add note';
+    note.oninput=()=>{notes[k]=note.value;keepSoon();};
+    if(tagsMap[k]){
+      const tg=noteTd.appendChild(document.createElement('div'));
+      tg.className='mini';tg.textContent=tagsMap[k];
+    }
+
+    const actTd=tr.insertCell();
+    const btn=actTd.appendChild(document.createElement('button'));
+    btn.type='button';btn.className='ghost';btn.textContent='Open';
+    btn.onclick=()=>openDrawer(row);
+    [...tr.cells].forEach((td,i)=>{td.dataset.label=i?LABELS[i-1]:'';});
+  }
+  const onPage=slice.filter(r=>selected.has(key(r))).length;
+  $('select-all').checked=!!slice.length&&onPage===slice.length;
+  $('select-all').indeterminate=onPage>0&&onPage<slice.length;
+  $('clear-pin').style.display=pin?'':'none';
+
+  $('page-info').textContent=shown.length
+    ?`Showing ${page*pageSize+1}–${Math.min(shown.length,(page+1)*pageSize)} of ${shown.length} (page ${page+1}/${maxPage+1})`
+    :'0 rows';
+  $('prev-page').disabled=page<=0;
+  $('next-page').disabled=page>=maxPage;
+  $('csv').disabled=$('xlsx').disabled=$('vcf').disabled=$('json-exp').disabled=$('save-camp').disabled=!rows.length;
+  $('start-queue').disabled=!shown.length&&!selected.size;
+  updateStats();
+  syncBulk();
+  renderMap(forceMapFit);
+}
+
+function syncBulk(){
+  const n=selected.size;
+  $('sel-count').textContent=n;
+  $('apply-bulk').disabled=!n||(!$('bulk-status').value&&!$('bulk-tag').value.trim());
+  $('copy-phones').disabled=!n;
+  $('copy-emails').disabled=!n;
+}
+
+function renderHist(k){
+  const ul=$('d-hist');ul.textContent='';
+  for(const entry of (historyMap[k]||[])){
+    const li=document.createElement('li');li.textContent=entry;ul.appendChild(li);
+  }
+}
+
+function openDrawer(row){
+  const k=key(row);
+  activeKey=k;
+  $('d-name').textContent=row[0];
+  $('d-meta').textContent=`${(row[8]||'').replace(/_/g,' ')} · Score ${scoreLead(row)} · ${row[7]||'No address'}`;
+  $('d-status').value=state(row);
+  $('d-followup').value=followups[k]||'';
+  $('d-tags').value=tagsMap[k]||'';
+  $('d-notes').value=notes[k]||'';
+  $('d-wa').value=waText(row);
+  $('d-map').href=row[9];
+  renderHist(k);
+  $('drawer').classList.add('open');
+  $('drawer').setAttribute('aria-hidden','false');
+}
+$('d-close').onclick=()=>{$('drawer').classList.remove('open');$('drawer').setAttribute('aria-hidden','true');};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('drawer').classList.contains('open'))$('d-close').click();});
+function saveDrawer(){
+  const k=activeKey,prev=saved[k]||'New',was=followups[k]||'';
+  saved[k]=$('d-status').value;
+  if($('d-followup').value) followups[k]=$('d-followup').value; else delete followups[k];
+  if($('d-tags').value.trim()) tagsMap[k]=$('d-tags').value.trim(); else delete tagsMap[k];
+  notes[k]=$('d-notes').value;
+  if(saved[k]==='Contacted'&&!dates[k]) dates[k]=today();
+  if((followups[k]||'')!==was) addHist(k,followups[k]?'Follow-up set for '+followups[k]:'Follow-up cleared');
+  if(prev!==saved[k]) addHist(k,'Status -> '+saved[k]);
+}
+$('d-save').onclick=()=>{
+  if(!activeKey) return;
+  saveDrawer();
+  keep();render();$('d-close').click();toast('Lead saved');
+};
+$('d-log-call').onclick=()=>{
+  if(!activeKey) return;
+  saveDrawer();
+  dates[activeKey]=today();
+  if(saved[activeKey]==='New') saved[activeKey]='Contacted';
+  addHist(activeKey,'Logged phone call');
+  $('d-status').value=saved[activeKey];
+  keep();renderHist(activeKey);render();toast('Call logged');
+};
+document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{
+  const d=new Date();d.setDate(d.getDate()+Number(b.dataset.days));
+  $('d-followup').value=b.dataset.days?d.toLocaleDateString('en-CA'):'';
+});
+
+function resetView(){
+  beforeCRM=null;pin=null;selected.clear();queue=[];queueIdx=0;page=0;lastBoundsSig='';
+  if(document.querySelector('#quick-chips .active')?.dataset.preset==='crm') document.querySelectorAll('#quick-chips .chip').forEach(b=>b.classList.toggle('active',b.dataset.preset==='all'));
+  fillCategories();syncQueueBar();
+}
+document.querySelectorAll('#quick-chips .chip').forEach(btn=>{
+  btn.onclick=()=>{
+    document.querySelectorAll('#quick-chips .chip').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const p=btn.dataset.preset;
+    if(p==='crm'){snapshotLeads();if(!beforeCRM) beforeCRM=rows;rows=Object.values(leadRows);}
+    else if(beforeCRM){rows=beforeCRM;beforeCRM=null;}
+    if(p==='all'||p==='crm'){
+      for(const id of ['email-only','web-only','dedupe-phone']) $(id).checked=false;
+      $('find').value='';pin=null;
+    }
+    fillCategories();selected.clear();lastBoundsSig='';
+    $('phone').checked=p==='hot';
+    $('min-score').value=p==='hot'?'70':'0';
+    $('no-web').checked=p==='no-web';
+    $('due-only').checked=p==='due';
+    $('only').value=p==='pipeline'?'pipeline':'';
+    page=0;render();
+  };
+});
+
+let findTimer=null;
+$('find').addEventListener('input',()=>{clearTimeout(findTimer);findTimer=setTimeout(()=>{page=0;render();},200);});
+$('clear-pin').onclick=()=>{pin=null;lastBoundsSig='';render();};
+$('sort-m').onchange=()=>{const [c,d]=$('sort-m').value.split(':');sortCol=c===''?-1:Number(c);sortDir=Number(d)||1;page=0;render();};
+['phone','email-only','web-only','no-web','due-only','dedupe-phone','only','cat','min-score','page-size'].forEach(id=>{
+  $(id).addEventListener('change',()=>{page=0;render();});
+});
+$('prev-page').onclick=()=>{page=Math.max(0,page-1);render();};
+$('next-page').onclick=()=>{page++;render();};
+$('select-all').onchange=e=>{
+  const pageSize=Number($('page-size').value)||250;
+  const slice=shown.slice(page*pageSize,(page+1)*pageSize);
+  for(const r of slice){if(e.target.checked)selected.add(key(r));else selected.delete(key(r));}
+  render();
+};
+$('bulk-status').onchange=$('bulk-tag').oninput=syncBulk;
+$('apply-bulk').onclick=()=>{
+  const st=$('bulk-status').value,tg=$('bulk-tag').value.trim();
+  for(const k of selected){
+    if(st){saved[k]=st;if(st==='Contacted')dates[k]=today();addHist(k,'Bulk status -> '+st);}
+    if(tg){
+      const existing=new Set((tagsMap[k]||'').split(',').map(x=>x.trim()).filter(Boolean));
+      tg.split(',').map(x=>x.trim()).filter(Boolean).forEach(x=>existing.add(x));
+      tagsMap[k]=[...existing].join(', ');
+      addHist(k,'Added tag: '+tg);
+    }
+  }
+  $('bulk-tag').value='';
+  keep();render();toast('Bulk update applied');
+};
+$('copy-phones').onclick=()=>{
+  const list=[...new Set(rows.filter(r=>selected.has(key(r))&&r[1]&&state(r)!=='Do not contact').map(r=>r[1]))];
+  navigator.clipboard?.writeText(list.join('\n'));
+  toast(`Copied ${list.length} phones`);
+};
+$('copy-emails').onclick=()=>{
+  const list=[...new Set(rows.filter(r=>selected.has(key(r))&&r[2]&&state(r)!=='Do not contact').map(r=>r[2]))];
+  navigator.clipboard?.writeText(list.join('\n'));
+  toast(`Copied ${list.length} emails`);
+};
+$('clear-data').onclick=()=>{
+  if(!confirm('Clear all saved lead statuses, follow-ups, tags, notes, and history?')) return;
+  saved={};notes={};dates={};followups={};tagsMap={};historyMap={};leadRows={};if(beforeCRM){rows=beforeCRM;beforeCRM=null;fillCategories();}selected.clear();queue=[];syncQueueBar();keep();render();toast('CRM data cleared');
+};
+
+function setView(mode){
+  $('view-table').classList.toggle('active',mode==='table');
+  $('view-map').classList.toggle('active',mode==='map');
+  $('view-split').classList.toggle('active',mode==='split');
+  $('table-wrap').style.display=mode==='map'?'none':'';
+  $('map').style.display=mode==='table'?'none':'block';
+  $('map').style.height=mode==='split'?'300px':'450px';
+  $('map-note').style.display=mode!=='table'&&location.protocol==='file:'?'block':'none';
+  if(mode!=='table'&&!window.L) toast('Map library could not load. Check your connection.');
+  renderMap(true);
+}
+$('view-table').onclick=()=>setView('table');
+$('view-map').onclick=()=>setView('map');
+$('view-split').onclick=()=>setView('split');
+$('toggle-pipe').onclick=()=>{
+  const p=$('pipe-panel');const open=p.style.display==='none';
+  p.style.display=open?'block':'none';$('toggle-pipe').classList.toggle('active',open);renderPipeline();
+};
+$('toggle-camp').onclick=()=>{
+  const p=$('camp-panel');const open=p.style.display==='none';
+  p.style.display=open?'block':'none';$('toggle-camp').classList.toggle('active',open);renderCampaigns();
+};
+
+const hSel=$('head').appendChild(document.createElement('th'));
+hSel.textContent='✓';
+const LABELS=[...HEAD,'Score','Status','Notes',''];
+LABELS.forEach((label,i)=>{
+  const th=$('head').appendChild(document.createElement('th'));
+  th.textContent=label;
+  if(i>11) return;
+  th.dataset.col=i;
+  th.onclick=()=>{
+    if(sortCol===i) sortDir*=-1; else {sortCol=i;sortDir=1;}
+    render();
+  };
+});
+
+const mapURL=(lat,lon)=>`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=18/${lat}/${lon}`;
+
+function overtureRows(geo){
+  const json=v=>{if(typeof v!=='string'||!/^[\[{]/.test(v)) return v;try{return JSON.parse(v);}catch{return v;}};
+  const list=v=>[].concat(json(v)||[]).filter(Boolean);
+  const out=[];
+  for(const f of geo.features||[]){
+    const p=f.properties||{},g=f.geometry;
+    if(!g||g.type!=='Point'||p.operating_status==='permanently_closed') continue;
+    if(!(p.theme==='places'||p.type==='place'||p.basic_category||p.taxonomy||p.categories||p.confidence!=null)) continue;
+    const name=json(p.names)?.primary||p['@name'];
+    if(!name) continue;
+    const social=list(p.socials),a=list(p.addresses)[0]||{},[lon,lat]=g.coordinates;
+    out.push([String(name),list(p.phones).join('; '),list(p.emails).join('; '),list(p.websites).join('; '),
+      social.filter(x=>/facebook\.com/i.test(x)).join('; '),social.filter(x=>/instagram\.com/i.test(x)).join('; '),'',
+      [a.freeform,a.locality,a.postcode].filter(Boolean).join(' '),
+      String(p.basic_category||json(p.taxonomy)?.primary||json(p.categories)?.primary||''),mapURL(lat,lon)]);
+  }
+  return out;
+}
+
+$('file').onchange=async e=>{
+  const file=e.target.files[0];if(!file) return;
+  try{
+    const extra=overtureRows(JSON.parse(await file.text()));
+    if(!extra.length) throw new Error('no places were found in that file.');
+    if(beforeCRM) rows=beforeCRM;
+    beforeCRM=null;
+    const {added,filled}=mergeInto(rows,extra);
+    resetView();render(true);keep();saveResults();
+    $('status').textContent=`Added ${added} businesses and enriched ${filled}.`;
+  }catch(err){$('status').textContent='Import failed: '+err.message;}
+  e.target.value='';
+};
+
+function toRows(elements){
+  const found=new Map();
+  for(const x of elements){
+    const t=x.tags||{},c=x.center||x;
+    const all=(...names)=>[...new Set(names.map(n=>t[n]).filter(Boolean))];
+    const first=(...names)=>all(...names)[0]||'';
+    const phone=uniquePhones(all('phone','contact:phone','mobile','contact:mobile','contact:whatsapp'));
+    const name=first('name','name:en','name:ar','brand','operator')||(phone?'(unnamed)':'');
+    if(!name) continue;
+    const row=[name,phone,first('email','contact:email'),first('website','contact:website','url'),
+      first('contact:facebook','facebook'),first('contact:instagram','instagram'),first('opening_hours'),
+      ['addr:housenumber','addr:street','addr:place','addr:suburb','addr:district','addr:city','addr:postcode'].map(n=>t[n]).filter(Boolean).join(' '),
+      ['shop','amenity','office','craft','tourism','healthcare','leisure'].filter(n=>t[n]).map(n=>t[n]==='yes'?n:t[n])[0]||'',mapURL(c.lat,c.lon)];
+    const id=name.toLowerCase()+'|'+c.lat.toFixed(3)+'|'+c.lon.toFixed(3);
+    const old=found.get(id);
+    if(old) old.forEach((v,i)=>{if(!v)old[i]=row[i];});
+    else found.set(id,row);
+  }
+  return [...found.values()];
+}
+
+async function getJSON(url,opts={},timeoutMs=25000){
+  const ctrl=new AbortController();
+  const onAbort=()=>ctrl.abort();
+  if(opts.signal?.aborted) ctrl.abort();
+  opts.signal?.addEventListener('abort',onAbort,{once:true});
+  const timer=setTimeout(()=>ctrl.abort(),timeoutMs);
+  try{
+    const r=await fetch(url,{...opts,signal:ctrl.signal});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return await r.json();
+  }finally{
+    clearTimeout(timer);
+    opts.signal?.removeEventListener('abort',onAbort);
+  }
+}
+
+async function geocodeCity(q,signal){
+  try{
+    const geo=await getJSON('https://photon.komoot.io/api/?limit=5&q='+encodeURIComponent(q),{signal},12000);
+    const list=geo.features||[];
+    const place=list.find(f=>['place','boundary'].includes(f.properties?.osm_key))||list[0];
+    if(place){
+      const p=place.properties,[lon,lat]=place.geometry.coordinates;
+      const [west,north,east,south]=p.extent||[lon-.05,lat+.05,lon+.05,lat-.05];
+      return {name:p.name,country:p.country,countrycode:p.countrycode,lat,lon,bbox:[west,north,east,south]};
+    }
+  }catch(e){if(signal?.aborted) throw e;}
+  const nom=await getJSON('https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&q='+encodeURIComponent(q),{signal},12000);
+  const hit=nom?.[0];
+  if(!hit) return null;
+  const [south,north,west,east]=hit.boundingbox.map(Number);
+  return {name:hit.display_name.split(',')[0],country:'',countrycode:hit.address?.country_code,lat:Number(hit.lat),lon:Number(hit.lon),bbox:[west,north,east,south]};
+}
+function getViewportBbox(m){
+  const b=m.getBounds();
+  return [b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(n=>Number(n).toFixed(4)).join(',');
+}
+function fromBbox(name,text,countrycode){
+  const [west,south,east,north]=text.split(',').map(Number);
+  return {name,country:'',countrycode,lat:(south+north)/2,lon:(west+east)/2,bbox:[west,north,east,south]};
+}
+async function resolveArea(signal){
+  const area=$('area').value;
+  if(area==='map'){
+    if(!map||getComputedStyle($('map')).display==='none') throw new Error('open the Map view first and move it over the area you want.');
+    return fromBbox('the map view',getViewportBbox(map),'');
+  }
+  if(area) return fromBbox($('area').selectedOptions[0].textContent,area,'EG');
+  const place=await geocodeCity($('city').value.trim(),signal);
+  if(!place) throw new Error('city not found. Try adding the country name.');
+  return place;
+}
+const buildOvertureCli=bbox=>`"%USERPROFILE%\\.local\\bin\\uvx.exe" --python 3.13 overturemaps download --bbox=${bbox} -f geojson --type=place -o "%USERPROFILE%\\Downloads\\places.geojson"`;
+
+async function queryOverpass(query,signal){
+  const mode=$('mirror').value;
+  const targets=mode==='auto'?MIRRORS:[mode];
+  let lastErr=null;
+  for(const url of targets){
+    try{
+      $('status').textContent=`Querying ${new URL(url).hostname}…`;
+      const data=await getJSON(url,{method:'POST',body:new URLSearchParams({data:query}),signal},75000);
+      if(data.remark&&!(data.elements||[]).length) throw new Error('server timed out, try a smaller area');
+      return data;
+    }catch(err){
+      if(signal?.aborted) throw err;
+      lastErr=err;
+    }
+  }
+  throw new Error('all Overpass servers failed ('+(lastErr?.message||'timeout')+')');
+}
+
+$('cancel').onclick=()=>abortCtrl?.abort();
+$('copy-cmd').onclick=()=>{navigator.clipboard?.writeText($('cmd').textContent);toast('Copied CLI command');};
+
+$('f').onsubmit=async e=>{
+  e.preventDefault();
+  if(abortCtrl){toast('A search is already running.');return;}
+  const ctrl=abortCtrl=new AbortController();
+  $('go').disabled=true;$('cancel').disabled=false;
+  try{
+    const filterSpec=$('type').value==='__CUSTOM__'?$('custom-tag').value.trim():$('type').value;
+    if(!filterSpec) throw new Error('enter a custom OSM filter like shop=pet.');
+    const filters=filterSpec.split(/\s+/);
+    if(!filters.every(f=>/^[\w:]+(=[\w:|\-]+)?$/.test(f))) throw new Error('filter must look like shop=pet or amenity=spa|cafe.');
+    $('status').textContent='Finding the area…';
+    const place=await resolveArea(ctrl.signal);
+    const {lat,bbox:[west,north,east,south]}=place;
+    const km=Number($('km').value)||0;
+    const dy=km/111,dx=dy/Math.max(.2,Math.cos(lat*Math.PI/180));
+    const box=[south-dy,west-dx,north+dy,east+dx].join(',');
+    $('cmd').textContent=buildOvertureCli([west-dx,south-dy,east+dx,north+dy].map(v=>v.toFixed(4)).join(','));
+    const parts=filters.map(f=>{
+      const [k,v]=f.split('=');
+      return `nwr["${k}"${v?`~"^(${v})$"`:''}](${box});`;
+    });
+    const data=await queryOverpass(`[out:json][timeout:60];(${parts.join('')});out center ${LIMIT};`,ctrl.signal);
+    const found=[];
+    mergeInto(found,toRows(data.elements||[]));
+    // only now replace what is on screen, so a failed search loses nothing
+    rows=found;lastPlace={lat:place.lat,lon:place.lon};resetView();
+    const dial=DIAL[String(place.countrycode||'').toUpperCase()];
+    if(dial&&dial!==ccCode()){$('cc').value=dial;store('wa_cc',dial);toast('Country code set to '+dial);}
+    const now={city:$('area').value?'':$('city').value.trim(),area:$('area').value==='map'?'':$('area').value,type:$('type').value,custom:$('custom-tag').value.trim(),km:$('km').value,label:$('type').selectedOptions[0]?.textContent||'Type'};
+    if(now.area) now.city=place.name;
+    if($('area').value==='map') now.city='';
+    if(now.city){
+      const same=x=>x.city.toLowerCase()===now.city.toLowerCase()&&x.type===now.type&&x.km===now.km&&(x.area||'')===now.area&&(x.custom||'')===now.custom;
+      recentSearches=[now,...recentSearches.filter(x=>!same(x))].slice(0,8);
+    }
+    keep();saveResults();renderRecent();render(true);
+    const note=data.remark?' Server stopped early; try a smaller area.':(data.elements||[]).length>=LIMIT?' Hit result limit; try a smaller area.':'';
+    $('status').textContent=`${rows.length} businesses in ${[place.name,place.country].filter(Boolean).join(', ')}, ${rows.filter(r=>r[1]).length} with phone.${note}`;
+  }catch(err){
+    const kept=rows.length?' Previous results are still shown.':'';
+    $('status').textContent=(ctrl.signal.aborted?'Search cancelled.':'Search failed: '+err.message)+kept;
+  }finally{
+    $('go').disabled=false;$('cancel').disabled=true;abortCtrl=null;
+  }
+};
+
+/* ---------- add one business by name ---------- */
+async function lookupPlaceByName(name,city,near){
+  let url='https://photon.komoot.io/api/?limit=8&q='+encodeURIComponent(near?name:`${name}, ${city}`);
+  if(near) url+=`&lat=${near.lat}&lon=${near.lon}`;
+  const data=await getJSON(url,{},12000);
+  return (data.features||[]).filter(f=>['shop','amenity','office','craft','tourism','healthcare','leisure'].includes(f.properties?.osm_key));
+}
+$('one-go').onclick=async()=>{
+  const name=$('one-name').value.trim(),city=$('city').value.trim();
+  if(!name) return;
+  if(!city&&!lastPlace){toast('Enter a city or run a search first.');return;}
+  $('one-go').disabled=true;$('status').textContent=`Looking for ${name}…`;
+  try{
+    const typed=city&&!$('area').value?await geocodeCity(city):null;
+    const near=typed||lastPlace;
+    const hits=(await lookupPlaceByName(name,city,near)).filter(h=>!near||distanceMeters([near.lat,near.lon],[h.geometry.coordinates[1],h.geometry.coordinates[0]])<=50000);
+    if(!hits.length) throw new Error('no business with that name was found there.');
+    const kind={N:'node',W:'way',R:'relation'};
+    let found=[];
+    try{ // fetch full OSM tags (phone, website…) for the matches
+      const ids=hits.map(h=>`${kind[h.properties.osm_type]}(${h.properties.osm_id});`).join('');
+      found=toRows((await queryOverpass(`[out:json][timeout:25];(${ids});out center;`)).elements||[]);
+    }catch{}
+    if(!found.length) found=hits.map(h=>{
+      const p=h.properties,[lon,lat]=h.geometry.coordinates;
+      return [p.name||name,'','','','','','',[p.housenumber,p.street,p.city].filter(Boolean).join(' '),p.osm_value||'',mapURL(lat,lon)];
+    });
+    if(beforeCRM) rows=beforeCRM;
+    beforeCRM=null;
+    const {added,filled}=mergeInto(rows,found);
+    resetView();render(true);keep();saveResults();
+    $('one-name').value='';
+    $('status').textContent=`Found ${found.length}: added ${added}, updated ${filled}.`;
+  }catch(err){$('status').textContent='Lookup failed: '+err.message;}
+  finally{$('one-go').disabled=false;}
+};
+$('one-name').addEventListener('keydown',e=>{if(e.key==='Enter') $('one-go').click();});
+
+// ticked rows if any, otherwise what the filters show
+const exportRows=()=>selected.size?rows.filter(r=>selected.has(key(r))):shown;
+function download(data,type,name){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([data],{type}));
+  a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+const nothing=()=>{
+  if(!exportRows().length){toast('Nothing to export with these filters.');return true;}
+  if(selected.size) toast(`Exporting ${exportRows().length} ticked rows`);
+  return false;
+};
+const tableData=()=>{
+  const src=exportRows();
+  return [[...HEAD,'Score','Status','Contacted on','Follow-up','Tags','Notes'],
+    ...src.map(r=>[...r,scoreLead(r),state(r),dates[key(r)]||'',followups[key(r)]||'',tagsMap[key(r)]||'',notes[key(r)]||''])];
+};
+
+$('xlsx').onclick=()=>{
+  if(!window.XLSX){$('status').textContent='Excel library unavailable (offline/blocked CDN). Use CSV, vCard, or Backup JSON.';return;}
+  if(nothing()) return;
+  const ws=XLSX.utils.aoa_to_sheet(tableData());
+  ws['!cols']=[28,20,24,28,24,24,20,32,16,30,7,14,13,12,18,40].map(wch=>({wch}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Businesses');
+  XLSX.writeFile(wb,'businesses-v12.xlsx');
+};
+$('csv').onclick=()=>{
+  if(nothing()) return;
+  const clean=c=>{
+    let v=String(c);
+    if(/^\+[\d\s().;\-]+$/.test(v)||/^0\d+$/.test(v)) v='\t'+v; // keep phones as text in Excel
+    else if(/^[=+\-@\t\r]/.test(v)) v="'"+v; // block formula injection
+    return '"'+v.replace(/"/g,'""')+'"';
+  };
+  download('\ufeff'+tableData().map(r=>r.map(clean).join(',')).join('\r\n'),'text/csv','businesses-v12.csv');
+};
+$('vcf').onclick=()=>{
+  const escV=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');
+  if(nothing()) return;
+  const cards=exportRows().map(r=>{
+    const phones=splitPhones(r[1]);
+    const lines=['BEGIN:VCARD','VERSION:3.0','N:;'+escV(r[0])+';;;','FN:'+escV(r[0]),'ORG:'+escV(r[0])];
+    phones.forEach(p=>lines.push('TEL;TYPE=WORK,VOICE:'+escV(p)));
+    if(r[2]) lines.push('EMAIL:'+escV(r[2].split(';')[0].trim()));
+    if(r[3]) lines.push('URL:'+escV(r[3].split(';')[0].trim()));
+    if(r[7]) lines.push('ADR;TYPE=WORK:;;'+escV(r[7])+';;;;');
+    const note=[r[8]?'Category: '+r[8]:'',state(r)?'Status: '+state(r):'',notes[key(r)]||''].filter(Boolean).join(' | ');
+    if(note) lines.push('NOTE:'+escV(note));
+    lines.push('END:VCARD');
+    return lines.join('\r\n');
+  });
+  download(cards.join('\r\n'),'text/vcard','leads-v12.vcf');
+  toast(`Exported ${cards.length} contacts`);
+};
+$('json-exp').onclick=()=>{
+  snapshotLeads();
+  const templates={msg:load('wa_msg'),msg2:load('wa_msg2'),msg3:load('wa_msg3')};
+  download(JSON.stringify({rows:beforeCRM||rows,leadRows,saved,notes,dates,followups,tagsMap,historyMap,recentSearches,campaigns,templates,cc:$('cc').value},null,2),'application/json','leads-backup-v12.json');
+};
+const cleanRows=list=>(Array.isArray(list)?list:[])
+  .filter(r=>Array.isArray(r)&&r.length===10&&String(r[9]).startsWith('https://www.openstreetmap.org/?mlat='))
+  .map(r=>r.map(v=>String(v??'')));
+$('json-imp').onchange=async e=>{
+  const f=e.target.files[0];if(!f) return;
+  try{
+    const d=JSON.parse(await f.text());
+    if(!d||typeof d!=='object') throw new Error();
+    if(beforeCRM) rows=beforeCRM;
+    if(Array.isArray(d.rows)) rows=cleanRows(d.rows);
+    for(const r of cleanRows(Object.values(d.leadRows||{}))) leadRows[key(r)]=r;
+    saved={...saved,...(d.saved||{})};
+    notes={...notes,...(d.notes||{})};
+    dates={...dates,...(d.dates||{})};
+    followups={...followups,...(d.followups||{})};
+    tagsMap={...tagsMap,...(d.tagsMap||{})};
+    historyMap={...historyMap,...(d.historyMap||{})};
+    if(Array.isArray(d.recentSearches)) recentSearches=d.recentSearches.slice(0,8);
+    if(Array.isArray(d.campaigns)) campaigns=d.campaigns.slice(0,12).map(c=>({name:String(c.name||'Campaign'),savedAt:c.savedAt,rows:cleanRows(c.rows)}));
+    for(const [slot,text] of Object.entries(d.templates||{})) if(/^msg[23]?$/.test(slot)&&text) store('wa_'+slot,String(text));
+    $('msg').value=load('wa_'+$('slot').value);
+    if(d.cc){$('cc').value=String(d.cc);store('wa_cc',$('cc').value);}
+    resetView();keep();saveCampaigns();saveResults();renderRecent();renderCampaigns();render(true);
+    $('status').textContent='Backup restored.';
+  }catch{ $('status').textContent='Invalid backup JSON.'; }
+  e.target.value='';
+};
+
+/* ---------- startup: restore the last session ---------- */
+(async()=>{
+  try{
+    const stored=await idb.get('campaigns'),legacy=load('savedCampaigns'),seen=new Set();
+    campaigns=[...(legacy?campaigns:[]),...(Array.isArray(stored)?stored:[])]
+      .filter(c=>{const id=c.name+'|'+c.savedAt;return !seen.has(id)&&seen.add(id);}).slice(0,12);
+    if(legacy) await saveCampaigns();
+    const last=await idb.get('lastRows');
+    if(!rows.length&&Array.isArray(last)&&last.length){
+      rows=last;fillCategories();
+      $('status').textContent=`Restored ${rows.length} businesses from your last session.`;
+    }
+  }catch{}
+  // make leads tracked in older versions show up under "My saved leads"
+  for(const c of campaigns) for(const r of c.rows) if(hasCRM(key(r))) leadRows[key(r)]=r;
+  snapshotLeads();renderCampaigns();render(true);
+  const due=Object.keys(leadRows).filter(k=>followups[k]&&followups[k]<=today()&&saved[k]!=='Do not contact').length;
+  if(due) toast(`${due} follow-up(s) due. See "My saved leads".`);
+})();
+</script>
+</body>
+</html>
