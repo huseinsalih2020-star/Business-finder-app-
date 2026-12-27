@@ -79,6 +79,15 @@ th{white-space:nowrap}
   td:empty{display:none}
   td[data-label]:not([data-label=""])::before{content:attr(data-label) ": ";color:var(--muted);font-size:12px}
 }
+@media print{
+  @page{size:landscape;margin:10mm}
+  :root{--bg:#fff;--card:#fff;--ink:#000;--muted:#444;--line:#bbb;--soft:#eee}
+  body{padding:0}
+  .row,.recent,.panel,.queue-bar,.stats,#map,#map-note,.toast,header .bar,td input,th input,td button{display:none!important}
+  .table{max-height:none;overflow:visible}
+  table{min-width:0;font-size:9px}
+  th{position:static;white-space:normal}
+}
 </style>
 </head>
 <body>
@@ -86,7 +95,7 @@ th{white-space:nowrap}
   <header>
     <div>
       <h1>Local business finder <span class="pill ok">v12</span></h1>
-      <div class="sub">Auto-failover Overpass, Nominatim fallback, saved campaigns, vCard/CSV/Excel/JSON exports, WA queue &amp; CRM.</div>
+      <div class="sub">Find businesses in all 27 Egyptian governorates and follow up by WhatsApp, phone or visit.</div>
     </div>
     <div class="bar">
       <button id="view-table" type="button" class="active">Table</button>
@@ -100,6 +109,8 @@ th{white-space:nowrap}
   <div class="recent" id="recent-searches" aria-label="Recent searches"></div>
 
   <form id="f" class="row">
+    <select id="gov" aria-label="Egypt governorate"><option value="">Governorate - المحافظة</option></select>
+    <select id="gcity" aria-label="City or district" disabled></select>
     <input id="city" type="text" required placeholder="City, country (e.g. Cairo, Egypt)" aria-label="City">
     <select id="area" aria-label="Where to search">
       <option value="">By city name</option>
@@ -126,6 +137,7 @@ th{white-space:nowrap}
     <button id="xlsx" type="button" disabled>Excel</button>
     <button id="csv" type="button" disabled>CSV</button>
     <button id="vcf" type="button" disabled>vCard</button>
+    <button id="print" type="button" class="ghost">Print / PDF</button>
     <button id="json-exp" type="button" disabled>Backup JSON</button>
     <label class="button ghost" style="display:inline-flex;align-items:center;padding:9px 11px;border:1px solid var(--line);border-radius:7px;cursor:pointer">
       Restore JSON <input id="json-imp" type="file" accept=".json" hidden>
@@ -351,7 +363,7 @@ $('type').onchange=()=>{$('custom-tag').style.display=$('type').value==='__CUSTO
 
 let rows=[],shown=[],selected=new Set(),queue=[],queueIdx=0,page=0,sortCol=-1,sortDir=1,activeKey=null,abortCtrl=null;
 let saved={},notes={},dates={},followups={},tagsMap={},historyMap={},recentSearches=[],campaigns=[];
-let map=null,markersLayer=null,radiusCircle=null,lastBoundsSig='',toastTimer=null;
+let resultsName='',map=null,markersLayer=null,radiusCircle=null,lastBoundsSig='',toastTimer=null;
 let leadRows={},beforeCRM=null,pin=null,lastPlace=null,keepTimer=null,queueTimer=null;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -532,7 +544,7 @@ function renderRecent(){
     b.onclick=()=>{
       $('area').value=item.area||'';
       $('area').onchange();
-      $('city').value=item.city;
+      $('city').value=item.city;$('gov').value='';fillCities();
       $('type').value=item.type;
       $('type').onchange();
       $('custom-tag').value=item.custom||'';
@@ -542,8 +554,61 @@ function renderRecent(){
     wrap.appendChild(b);
   }
 }
-$('area').onchange=()=>{$('city').required=!$('area').value;};
+$('area').onchange=()=>{$('city').required=!$('area').value;if($('area').value){$('gov').value='';fillCities();}};
 renderRecent();
+
+/* ---------- Egypt governorates and cities ---------- */
+const EGYPT={
+'Cairo|القاهرة':'Nasr City,Heliopolis,Maadi,New Cairo,Shubra,Zamalek,Downtown Cairo,Helwan,El Shorouk,Badr City',
+'Giza|الجيزة':'Giza,Dokki,Mohandessin,Haram,Faisal,Imbaba,6th of October City,Sheikh Zayed City,El Badrashein,El Ayyat',
+'Alexandria|الإسكندرية':'Alexandria,Smouha,Sidi Gaber,Montaza,Al Agamy,Borg El Arab',
+'Qalyubia|القليوبية':'Banha,Shubra El Kheima,Qalyub,El Khanka,El Obour,Shibin El Qanater,Kafr Shebeen,Tukh,Qaha,Kafr Shukr,El Qanater El Khayreya',
+'Dakahlia|الدقهلية':'Mansoura,Talkha,Mit Ghamr,Belqas,Sinbillawin,Aga,Manzala',
+'Sharqia|الشرقية':'Zagazig,10th of Ramadan City,Bilbeis,Minya El Qamh,Abu Kabir,Faqous,Hehia',
+'Gharbia|الغربية':'Tanta,El Mahalla El Kubra,Kafr El Zayat,Zifta,Samanoud',
+'Monufia|المنوفية':'Shibin El Kom,Sadat City,Menouf,Ashmoun,Quesna,El Bagour',
+'Beheira|البحيرة':'Damanhour,Kafr El Dawwar,Rashid,Edku,Abu Hummus,Kom Hamada',
+'Kafr El Sheikh|كفر الشيخ':'Kafr El Sheikh,Desouk,Fuwwah,Baltim,Sidi Salem',
+'Damietta|دمياط':'Damietta,New Damietta,Ras El Bar,Faraskur',
+'Port Said|بورسعيد':'Port Said,Port Fuad',
+'Ismailia|الإسماعيلية':'Ismailia,Fayed,El Qantara,Tell El Kebir',
+'Suez|السويس':'Suez,Ain Sokhna',
+'North Sinai|شمال سيناء':'Arish,Sheikh Zuweid,Bir al-Abed',
+'South Sinai|جنوب سيناء':'Sharm El Sheikh,Dahab,Nuweiba,El Tor,Saint Catherine',
+'Faiyum|الفيوم':'Faiyum,Ibsheway,Sinnuris,Tamiya',
+'Beni Suef|بني سويف':'Beni Suef,El Wasta,Biba',
+'Minya|المنيا':'Minya,Mallawi,Samalut,Beni Mazar,Maghagha',
+'Asyut|أسيوط':'Asyut,Dairut,Manfalut,Abnub,El Qusiya',
+'Sohag|سوهاج':'Sohag,Akhmim,Girga,Tahta',
+'Qena|قنا':'Qena,Nag Hammadi,Qus,Deshna',
+'Luxor|الأقصر':'Luxor,Esna,Armant',
+'Aswan|أسوان':'Aswan,Edfu,Kom Ombo,Abu Simbel',
+'Red Sea|البحر الأحمر':'Hurghada,El Gouna,Safaga,Marsa Alam,Ras Gharib,El Quseir',
+'Matrouh|مطروح':'Marsa Matruh,El Alamein,El Dabaa,Siwa',
+'New Valley|الوادي الجديد':'Kharga,Dakhla,Farafra'
+};
+for(const g of Object.keys(EGYPT)) $('gov').add(new Option(g.replace('|',' - '),g));
+function fillCities(){
+  const g=$('gov').value,c=$('gcity');
+  c.length=0;c.add(new Option('Whole governorate',''));c.disabled=!g;
+  if(g) for(const n of EGYPT[g].split(',')) c.add(new Option(n));
+}
+function setEgypt(){
+  const g=$('gov').value.split('|')[0],c=$('gcity').value;
+  if(g){
+    $('area').value='';$('area').onchange();
+    $('city').value=c?`${c}, ${g}, Egypt`:`${g} Governorate, Egypt`;
+  }
+  store('lbf_eg',$('gov').value+'~'+c);
+}
+$('gov').onchange=()=>{fillCities();setEgypt();};
+$('gcity').onchange=setEgypt;
+$('city').oninput=()=>{$('gov').value='';fillCities();};
+const [savedGov,savedCity]=load('lbf_eg').split('~');
+if(EGYPT[savedGov]) $('gov').value=savedGov;
+fillCities();
+if($('gov').value){$('gcity').value=savedCity||'';setEgypt();}
+$('print').onclick=()=>window.print();
 
 function renderCampaigns(){
   const wrap=$('camp-list');wrap.textContent='';
@@ -958,6 +1023,7 @@ document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{
 });
 
 function resetView(){
+  resultsName='';
   beforeCRM=null;pin=null;selected.clear();queue=[];queueIdx=0;page=0;lastBoundsSig='';
   if(document.querySelector('#quick-chips .active')?.dataset.preset==='crm') document.querySelectorAll('#quick-chips .chip').forEach(b=>b.classList.toggle('active',b.dataset.preset==='all'));
   fillCategories();syncQueueBar();
@@ -1169,7 +1235,10 @@ async function resolveArea(signal){
     return fromBbox('the map view',getViewportBbox(map),'');
   }
   if(area) return fromBbox($('area').selectedOptions[0].textContent,area,'EG');
-  const place=await geocodeCity($('city').value.trim(),signal);
+  const q=$('city').value.trim();
+  let place=await geocodeCity(q,signal);
+  if(!place&&q.split(',').length>2) place=await geocodeCity(q.replace(/,[^,]*,/,','),signal);
+  if($('gov').value&&String(place?.countrycode).toUpperCase()!=='EG') place=null;
   if(!place) throw new Error('city not found. Try adding the country name.');
   return place;
 }
@@ -1221,7 +1290,7 @@ $('f').onsubmit=async e=>{
     const found=[];
     mergeInto(found,toRows(data.elements||[]));
     // only now replace what is on screen, so a failed search loses nothing
-    rows=found;lastPlace={lat:place.lat,lon:place.lon};resetView();
+    rows=found;lastPlace={lat:place.lat,lon:place.lon};resetView();resultsName=place.name;
     const dial=DIAL[String(place.countrycode||'').toUpperCase()];
     if(dial&&dial!==ccCode()){$('cc').value=dial;store('wa_cc',dial);toast('Country code set to '+dial);}
     const now={city:$('area').value?'':$('city').value.trim(),area:$('area').value==='map'?'':$('area').value,type:$('type').value,custom:$('custom-tag').value.trim(),km:$('km').value,label:$('type').selectedOptions[0]?.textContent||'Type'};
@@ -1281,6 +1350,7 @@ $('one-go').onclick=async()=>{
 $('one-name').addEventListener('keydown',e=>{if(e.key==='Enter') $('one-go').click();});
 
 // ticked rows if any, otherwise what the filters show
+const fileName=(base,ext)=>[base,resultsName.replace(/[^\p{L}\p{N}]+/gu,'-'),new Date().toISOString().slice(0,10)].filter(Boolean).join('-')+'.'+ext;
 const exportRows=()=>selected.size?rows.filter(r=>selected.has(key(r))):shown;
 function download(data,type,name){
   const a=document.createElement('a');
@@ -1306,7 +1376,7 @@ $('xlsx').onclick=()=>{
   ws['!cols']=[28,20,24,28,24,24,20,32,16,30,7,14,13,12,18,40].map(wch=>({wch}));
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,'Businesses');
-  XLSX.writeFile(wb,'businesses-v12.xlsx');
+  XLSX.writeFile(wb,fileName('businesses','xlsx'));
 };
 $('csv').onclick=()=>{
   if(nothing()) return;
@@ -1316,7 +1386,7 @@ $('csv').onclick=()=>{
     else if(/^[=+\-@\t\r]/.test(v)) v="'"+v; // block formula injection
     return '"'+v.replace(/"/g,'""')+'"';
   };
-  download('\ufeff'+tableData().map(r=>r.map(clean).join(',')).join('\r\n'),'text/csv','businesses-v12.csv');
+  download('\ufeff'+tableData().map(r=>r.map(clean).join(',')).join('\r\n'),'text/csv',fileName('businesses','csv'));
 };
 $('vcf').onclick=()=>{
   const escV=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,');
@@ -1333,7 +1403,7 @@ $('vcf').onclick=()=>{
     lines.push('END:VCARD');
     return lines.join('\r\n');
   });
-  download(cards.join('\r\n'),'text/vcard','leads-v12.vcf');
+  download(cards.join('\r\n'),'text/vcard',fileName('leads','vcf'));
   toast(`Exported ${cards.length} contacts`);
 };
 $('json-exp').onclick=()=>{
